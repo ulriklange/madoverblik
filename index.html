@@ -198,7 +198,7 @@ async function generate(){
   S.plan={dage:r.dage.slice(0,7).map(function(d){return{dag:str(d.dag,30),ret:str(d.ret,150),bruger:(Array.isArray(d.bruger)?d.bruger:[]).slice(0,12).map(function(x){return str(x,60);}),mangler:(Array.isArray(d.mangler)?d.mangler:[]).slice(0,15).map(function(x){return{navn:str(x&&x.navn,60),antal:str(x&&x.antal,30)};})};}),tip:str(r.tip,300)};
   var n=0;(Array.isArray(r.indkoeb)?r.indkoeb:[]).slice(0,60).forEach(function(x){var nm=str(x&&x.navn,100).trim();if(nm&&!S.shop.some(function(s){return s.name.toLowerCase()===nm.toLowerCase();})){S.shop.push({id:uid(),name:nm,qty:str(x.antal,30),cat:CATS.indexOf(x.kat)>=0?x.kat:'',done:false});n++;}});
   note=n?n+' varer er lagt på indkøbslisten.':'';save();
- }catch(e){err=e&&e.code==='not_granted'?'API-nøglen blev afvist. Tjek den under indstillinger (tandhjulet).':e&&e.code==='rate_limited'?'For mange forespørgsler lige nu. Prøv igen om lidt.':'AI kunne ikke lave en plan. Prøv igen.';}
+ }catch(e){err=e&&e.code==='not_granted'?'API-nøglen blev afvist ('+str(e&&e.message,120)+'). Tjek den under indstillinger (tandhjulet).':e&&e.code==='rate_limited'?'For mange forespørgsler lige nu. Prøv igen om lidt.':'AI kunne ikke lave en plan. Prøv igen.';}
  busy=false;draw();
 }
 
@@ -220,7 +220,7 @@ async function swap(i){
   nw.mangler.forEach(function(m){var nm=m.navn.trim();if(nm&&!S.shop.some(function(s){return s.name.toLowerCase()===nm.toLowerCase();}))S.shop.push({id:uid(),name:nm,qty:m.antal,cat:m.cat||'',done:false});});
   var same=function(a){return str(a,150).toLowerCase()===nw.ret.toLowerCase();};if(!nw.ret||same(old.ret)||(Array.isArray(old.prev)?old.prev:[]).some(same))throw new Error('samme ret');
   nw.prev=[str(old.ret,150)].concat(Array.isArray(old.prev)?old.prev:[]).slice(0,5);var cur=S.plan;if(cur&&Array.isArray(cur.dage)&&cur.dage[i])cur.dage[i]=nw;if(!cur||!cur.dage||cur.dage[i]!==nw)throw new Error('planen kunne ikke opdateres');note=str(old.dag,30)+': '+str(old.ret,60)+' er skiftet til '+nw.ret+', og indkøbslisten er opdateret.';save();
- }catch(e){err=e&&e.code==='not_granted'?'API-nøglen blev afvist. Tjek den under indstillinger (tandhjulet).':e&&e.code==='rate_limited'?'For mange forespørgsler lige nu. Prøv igen om lidt.':'AI kunne ikke finde en ny ret ('+str(e&&e.message,80)+'). Prøv igen.';}
+ }catch(e){err=e&&e.code==='not_granted'?'API-nøglen blev afvist ('+str(e&&e.message,120)+'). Tjek den under indstillinger (tandhjulet).':e&&e.code==='rate_limited'?'For mange forespørgsler lige nu. Prøv igen om lidt.':'AI kunne ikke finde en ny ret ('+str(e&&e.message,80)+'). Prøv igen.';}
  swapping=-1;draw();
 }
 function wd(n){var d=new Date();d.setDate(d.getDate()+n);return d.toLocaleDateString('da-DK',{weekday:'long'}).toLowerCase();}
@@ -277,7 +277,7 @@ async function receipt(files){
   var list=Array.isArray(r&&r.varer)?r.varer:[];
   rc.items=list.slice(0,80).map(function(x){var nm=str(x&&x.navn,100).trim(),dg=Math.round(Number(x&&x.dage));return{on:true,orig:nm,name:(S.alias.filter(function(a){return a.k===nm.toLowerCase();})[0]||{v:nm}).v,qty:Math.min(99,Math.max(1,Math.round(Number(x&&x.antal))||1)),unit:UNITS.indexOf(x&&x.enhed)>=0?x.enhed:'stk',cat:CATS.indexOf(x&&x.kat)>=0?x.kat:guess(nm),dage:dg>0&&dg<=365?dg:0};}).filter(function(x){return x.name;});
   if(!rc.items.length){rc.items=null;rc.err='Jeg kunne ikke finde varer på billedet. Prøv et skarpere billede af hele kvitteringen.';}
- }catch(e){rc.items=null;rc.err=e&&e.code==='not_granted'?'API-nøglen blev afvist. Tjek den under indstillinger (tandhjulet).':e&&e.code==='rate_limited'?'For mange forespørgsler lige nu. Prøv igen om lidt.':e&&e.code==='image_rejected'?'Billedet kunne ikke bruges. Prøv et andet.':'AI kunne ikke læse kvitteringen. Prøv igen.';}
+ }catch(e){rc.items=null;rc.err=e&&e.code==='not_granted'?'API-nøglen blev afvist ('+str(e&&e.message,120)+'). Tjek den under indstillinger (tandhjulet).':e&&e.code==='rate_limited'?'For mange forespørgsler lige nu. Prøv igen om lidt.':e&&e.code==='image_rejected'?'Billedet kunne ikke bruges. Prøv et andet.':'AI kunne ikke læse kvitteringen. Prøv igen.';}
  rc.busy=false;draw();}
 function learn(k,v){k=str(k,100).toLowerCase();S.alias=S.alias.filter(function(a){return a.k!==k;});S.alias.push({k:k,v:str(v,100)});if(S.alias.length>100)S.alias.shift();}
 function addReceipt(){var n=0,names={};
@@ -300,7 +300,7 @@ function shop(app){
 }
 function addShop(){var n=$('sn').value.trim();if(!n)return;S.shop.push({id:uid(),name:n,qty:'',cat:$('sc').value==='Auto'?'':$('sc').value,done:false});save();draw();setTimeout(function(){var i=$('sn');if(i)i.focus();},0);}
 
-var MODEL='gemini-2.5-flash',CK='madlager-kode',AK='madlager-gemini-key',CODE_RE=/^[a-z0-9]{16,64}$/;
+var MODEL='gemini-3.8-flash',CK='madlager-kode',AK='madlager-gemini-key',CODE_RE=/^[a-z0-9]{16,64}$/;
 var code=null,cfg=false,db=null,fsApp=null,unsub=null,KEY='';
 try{var hh=(location.hash||'').slice(1);if(CODE_RE.test(hh)){localStorage.setItem(CK,hh);history.replaceState(null,'',location.pathname+location.search);}code=localStorage.getItem(CK);KEY=localStorage.getItem(AK)||'';}catch(e){}
 if(code&&!CODE_RE.test(code))code=null;
@@ -313,11 +313,9 @@ async function callAI(prompt,o){
  for(i=0;i<imgs.length;i++)parts.push({inline_data:{mime_type:'image/jpeg',data:await prep(imgs[i])}});
  parts.push({text:prompt});
  var res;
- try{res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+MODEL+':generateContent',{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':KEY},body:JSON.stringify({contents:[{parts:parts}],generationConfig:{responseMimeType:'application/json',maxOutputTokens:8192}})});}
+ try{res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+MODEL+':generateContent',{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':KEY},body:JSON.stringify({contents:[{parts:parts}],generationConfig:{maxOutputTokens:8192}})});}
  catch(e){throw{code:'network',message:'Ingen forbindelse'};}
- if(res.status===400||res.status===401||res.status===403)throw{code:'not_granted',message:'Nøglen blev afvist'};
- if(res.status===429)throw{code:'rate_limited',message:'For mange forespørgsler'};
- if(!res.ok)throw{code:'upstream_error',message:'HTTP '+res.status};
+ if(!res.ok){var ej=null;try{ej=await res.json();}catch(e){}var em=(ej&&ej.error&&(ej.error.message||ej.error.status))||('HTTP '+res.status);if(res.status===401||res.status===403)throw{code:'not_granted',message:em};if(res.status===429)throw{code:'rate_limited',message:em};throw{code:'upstream_error',message:'HTTP '+res.status+': '+em};}
  var j=await res.json(),cand=(j.candidates||[])[0],t=((cand&&cand.content&&cand.content.parts)||[]).map(function(c){return c.text||'';}).join(''),m=t.match(/\{[\s\S]*\}/);
  if(!m)throw{code:'invalid_json',message:'Svaret var ikke JSON'};
  try{return JSON.parse(m[0]);}catch(e){throw{code:'invalid_json',message:'Ugyldigt JSON-svar'};}
@@ -334,7 +332,7 @@ function welcome(app){
 }
 function cfgCard(app){
  var c=el('div',{class:'card'},[el('h2',{text:'Indstillinger'}),el('div',{class:'meta',style:'margin-bottom:6px',text:'AI bruger din egen Google Gemini API-nøgle (fra Google AI Studio), som kun gemmes i denne browser.'})]);
- var ki=el('input',{type:'password',placeholder:'AIza…',autocomplete:'off',value:KEY,'aria-label':'API-nøgle',style:'flex:1 1 200px'});
+ var ki=el('input',{type:'password',placeholder:'AQ.…',autocomplete:'off',value:KEY,'aria-label':'API-nøgle',style:'flex:1 1 200px'});
  c.appendChild(el('div',{class:'row'},[ki,el('button',{text:'Gem',onclick:function(){KEY=ki.value.trim();try{localStorage.setItem(AK,KEY);}catch(e){}note=KEY?'API-nøglen er gemt på denne enhed.':'API-nøglen er fjernet.';cfg=false;draw();}})]));
  var link=location.origin+location.pathname+'#'+code,li=el('input',{type:'text',readonly:'','aria-label':'Delingslink',value:link});li.onfocus=function(){li.select();};
  c.appendChild(el('div',{class:'meta',style:'margin:12px 0 6px',text:'Del linket med husstanden, så I ser det samme lager. Alle med linket kan ændre det. Hver person bruger sin egen API-nøgle.'}));
