@@ -313,8 +313,10 @@ async function callAI(prompt,o){
  for(i=0;i<imgs.length;i++)parts.push({inline_data:{mime_type:'image/jpeg',data:await prep(imgs[i])}});
  parts.push({text:prompt});
  var res;
- try{res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+MODEL+':generateContent',{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':KEY},body:JSON.stringify({contents:[{parts:parts}],generationConfig:{maxOutputTokens:8192}})});}
- catch(e){throw{code:'network',message:'Ingen forbindelse'};}
+ var ctl=new AbortController(),tm=setTimeout(function(){ctl.abort();},90000);
+ try{res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+MODEL+':generateContent',{method:'POST',signal:ctl.signal,headers:{'content-type':'application/json','x-goog-api-key':KEY},body:JSON.stringify({contents:[{parts:parts}],generationConfig:{maxOutputTokens:8192}})});}
+ catch(e){throw{code:'network',message:e&&e.name==='AbortError'?'Timeout efter 90 sekunder':'Ingen forbindelse'};}
+ finally{clearTimeout(tm);}
  if(!res.ok){var ej=null;try{ej=await res.json();}catch(e){}var em=(ej&&ej.error&&(ej.error.message||ej.error.status))||('HTTP '+res.status);if(res.status===401||res.status===403)throw{code:'not_granted',message:em};if(res.status===429)throw{code:'rate_limited',message:em};throw{code:'upstream_error',message:'HTTP '+res.status+': '+em};}
  var j=await res.json(),cand=(j.candidates||[])[0],t=((cand&&cand.content&&cand.content.parts)||[]).map(function(c){return c.text||'';}).join(''),m=t.match(/\{[\s\S]*\}/);
  if(!m)throw{code:'invalid_json',message:'Svaret var ikke JSON'};
