@@ -186,7 +186,7 @@ function plan(app){
 }
 async function generate(){
  var sample=null;sample=aiFn();
- if(!sample){err='Indsæt din Anthropic API-nøgle under indstillinger (tandhjulet), før du bruger AI.';draw();return;}
+ if(!sample){err='Indsæt din Gemini API-nøgle under indstillinger (tandhjulet), før du bruger AI.';draw();return;}
  S.people=Math.min(12,Math.max(1,Number($('pp').value)||2));S.prefs=str($('pf').value,300);
  var inv=S.items.map(function(i){return '- '+i.name+' | '+i.qty+' '+i.unit+' | '+i.cat+' | '+(i.exp?'udløber '+i.exp:'ingen dato')+(i.opened?' | åbnet':'');}).join('\n')||'(lageret er tomt)';
  var wd=new Date().toLocaleDateString('da-DK',{weekday:'long'});
@@ -204,7 +204,7 @@ async function generate(){
 
 async function swap(i){
  var sample=null;sample=aiFn();
- if(!sample){err='Indsæt din Anthropic API-nøgle under indstillinger (tandhjulet), før du bruger AI.';draw();return;}
+ if(!sample){err='Indsæt din Gemini API-nøgle under indstillinger (tandhjulet), før du bruger AI.';draw();return;}
  var p=S.plan,old=p.dage[i];
  var inv=S.items.map(function(x){return '- '+x.name+' | '+x.qty+' '+x.unit+' | '+x.cat+' | '+(x.exp?'udløber '+x.exp:'ingen dato')+(x.opened?' | åbnet':'');}).join('\n')||'(lageret er tomt)';
  var others=p.dage.filter(function(_,j){return j!==i;}).map(function(d){return str(d.ret,150);}).join('; ');
@@ -267,7 +267,7 @@ function receiptCard(app){
 async function receipt(files){
  var sample=null;sample=aiFn();
  if(!files.length)return;
- if(!sample){rc.err='Indsæt din Anthropic API-nøgle under indstillinger (tandhjulet), før du bruger AI.';draw();return;}
+ if(!sample){rc.err='Indsæt din Gemini API-nøgle under indstillinger (tandhjulet), før du bruger AI.';draw();return;}
  if(files.length>rcCaps.maxCount){rc.err='Du kan højst vælge '+rcCaps.maxCount+' billeder ad gangen.';draw();return;}
  if(files.some(function(f){return f.size>rcCaps.maxInputBytes;})){rc.err='Billedet er for stort. Prøv et mindre.';draw();return;}
  rc.busy=true;rc.err='';draw();
@@ -300,7 +300,7 @@ function shop(app){
 }
 function addShop(){var n=$('sn').value.trim();if(!n)return;S.shop.push({id:uid(),name:n,qty:'',cat:$('sc').value==='Auto'?'':$('sc').value,done:false});save();draw();setTimeout(function(){var i=$('sn');if(i)i.focus();},0);}
 
-var MODEL='claude-sonnet-5-5',CK='madlager-kode',AK='madlager-key',CODE_RE=/^[a-z0-9]{16,64}$/;
+var MODEL='gemini-2.5-flash',CK='madlager-kode',AK='madlager-gemini-key',CODE_RE=/^[a-z0-9]{16,64}$/;
 var code=null,cfg=false,db=null,fsApp=null,unsub=null,KEY='';
 try{var hh=(location.hash||'').slice(1);if(CODE_RE.test(hh)){localStorage.setItem(CK,hh);history.replaceState(null,'',location.pathname+location.search);}code=localStorage.getItem(CK);KEY=localStorage.getItem(AK)||'';}catch(e){}
 if(code&&!CODE_RE.test(code))code=null;
@@ -309,16 +309,16 @@ function newCode(){var a=new Uint8Array(20);crypto.getRandomValues(a);return Arr
 function aiFn(){return KEY?{json:callAI}:null;}
 async function prep(f){var bm=await createImageBitmap(f),k=Math.min(1,2000/Math.max(bm.width,bm.height)),c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.85).split(',')[1];}
 async function callAI(prompt,o){
- var content=[],imgs=(o&&o.images)||[],i;
- for(i=0;i<imgs.length;i++)content.push({type:'image',source:{type:'base64',media_type:'image/jpeg',data:await prep(imgs[i])}});
- content.push({type:'text',text:prompt});
+ var parts=[],imgs=(o&&o.images)||[],i;
+ for(i=0;i<imgs.length;i++)parts.push({inline_data:{mime_type:'image/jpeg',data:await prep(imgs[i])}});
+ parts.push({text:prompt});
  var res;
- try{res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':KEY,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:MODEL,max_tokens:4096,messages:[{role:'user',content:content}]})});}
+ try{res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+MODEL+':generateContent',{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':KEY},body:JSON.stringify({contents:[{parts:parts}],generationConfig:{responseMimeType:'application/json',maxOutputTokens:8192}})});}
  catch(e){throw{code:'network',message:'Ingen forbindelse'};}
- if(res.status===401||res.status===403)throw{code:'not_granted',message:'Nøglen blev afvist'};
+ if(res.status===400||res.status===401||res.status===403)throw{code:'not_granted',message:'Nøglen blev afvist'};
  if(res.status===429)throw{code:'rate_limited',message:'For mange forespørgsler'};
  if(!res.ok)throw{code:'upstream_error',message:'HTTP '+res.status};
- var j=await res.json(),t=(j.content||[]).map(function(c){return c.text||'';}).join(''),m=t.match(/\{[\s\S]*\}/);
+ var j=await res.json(),cand=(j.candidates||[])[0],t=((cand&&cand.content&&cand.content.parts)||[]).map(function(c){return c.text||'';}).join(''),m=t.match(/\{[\s\S]*\}/);
  if(!m)throw{code:'invalid_json',message:'Svaret var ikke JSON'};
  try{return JSON.parse(m[0]);}catch(e){throw{code:'invalid_json',message:'Ugyldigt JSON-svar'};}
 }
@@ -333,8 +333,8 @@ function welcome(app){
  app.appendChild(el('div',{class:'card'},[el('div',{class:'name',text:'Jeg har en kode'}),el('div',{class:'row',style:'margin-top:10px'},[inp,el('button',{text:'Åbn',onclick:function(){var c=readCode(inp.value);if(c)setCode(c,false);else{inp.value='';inp.placeholder='Ugyldig kode';}}})])]));
 }
 function cfgCard(app){
- var c=el('div',{class:'card'},[el('h2',{text:'Indstillinger'}),el('div',{class:'meta',style:'margin-bottom:6px',text:'AI bruger din egen Anthropic API-nøgle, som kun gemmes i denne browser.'})]);
- var ki=el('input',{type:'password',placeholder:'sk-ant-…',autocomplete:'off',value:KEY,'aria-label':'API-nøgle',style:'flex:1 1 200px'});
+ var c=el('div',{class:'card'},[el('h2',{text:'Indstillinger'}),el('div',{class:'meta',style:'margin-bottom:6px',text:'AI bruger din egen Google Gemini API-nøgle (fra Google AI Studio), som kun gemmes i denne browser.'})]);
+ var ki=el('input',{type:'password',placeholder:'AIza…',autocomplete:'off',value:KEY,'aria-label':'API-nøgle',style:'flex:1 1 200px'});
  c.appendChild(el('div',{class:'row'},[ki,el('button',{text:'Gem',onclick:function(){KEY=ki.value.trim();try{localStorage.setItem(AK,KEY);}catch(e){}note=KEY?'API-nøglen er gemt på denne enhed.':'API-nøglen er fjernet.';cfg=false;draw();}})]));
  var link=location.origin+location.pathname+'#'+code,li=el('input',{type:'text',readonly:'','aria-label':'Delingslink',value:link});li.onfocus=function(){li.select();};
  c.appendChild(el('div',{class:'meta',style:'margin:12px 0 6px',text:'Del linket med husstanden, så I ser det samme lager. Alle med linket kan ændre det. Hver person bruger sin egen API-nøgle.'}));
