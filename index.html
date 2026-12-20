@@ -198,7 +198,7 @@ async function generate(){
   S.plan={dage:r.dage.slice(0,7).map(function(d){return{dag:str(d.dag,30),ret:str(d.ret,150),bruger:(Array.isArray(d.bruger)?d.bruger:[]).slice(0,12).map(function(x){return str(x,60);}),mangler:(Array.isArray(d.mangler)?d.mangler:[]).slice(0,15).map(function(x){return{navn:str(x&&x.navn,60),antal:str(x&&x.antal,30)};})};}),tip:str(r.tip,300)};
   var n=0;(Array.isArray(r.indkoeb)?r.indkoeb:[]).slice(0,60).forEach(function(x){var nm=str(x&&x.navn,100).trim();if(nm&&!S.shop.some(function(s){return s.name.toLowerCase()===nm.toLowerCase();})){S.shop.push({id:uid(),name:nm,qty:str(x.antal,30),cat:CATS.indexOf(x.kat)>=0?x.kat:'',done:false});n++;}});
   note=n?n+' varer er lagt på indkøbslisten.':'';save();
- }catch(e){err=e&&e.code==='not_granted'?'API-nøglen blev afvist ('+str(e&&e.message,120)+'). Tjek den under indstillinger (tandhjulet).':e&&e.code==='rate_limited'?'For mange forespørgsler lige nu. Prøv igen om lidt.':'AI kunne ikke lave en plan. Prøv igen.';}
+ }catch(e){err=e&&e.code==='not_granted'?'API-nøglen blev afvist ('+str(e&&e.message,120)+'). Tjek den under indstillinger (tandhjulet).':e&&e.code==='rate_limited'?'For mange forespørgsler lige nu. Prøv igen om lidt.':'AI kunne ikke lave en plan ('+str(e&&e.message,140)+').';}
  busy=false;draw();
 }
 
@@ -277,7 +277,7 @@ async function receipt(files){
   var list=Array.isArray(r&&r.varer)?r.varer:[];
   rc.items=list.slice(0,80).map(function(x){var nm=str(x&&x.navn,100).trim(),dg=Math.round(Number(x&&x.dage));return{on:true,orig:nm,name:(S.alias.filter(function(a){return a.k===nm.toLowerCase();})[0]||{v:nm}).v,qty:Math.min(99,Math.max(1,Math.round(Number(x&&x.antal))||1)),unit:UNITS.indexOf(x&&x.enhed)>=0?x.enhed:'stk',cat:CATS.indexOf(x&&x.kat)>=0?x.kat:guess(nm),dage:dg>0&&dg<=365?dg:0};}).filter(function(x){return x.name;});
   if(!rc.items.length){rc.items=null;rc.err='Jeg kunne ikke finde varer på billedet. Prøv et skarpere billede af hele kvitteringen.';}
- }catch(e){rc.items=null;rc.err=e&&e.code==='not_granted'?'API-nøglen blev afvist ('+str(e&&e.message,120)+'). Tjek den under indstillinger (tandhjulet).':e&&e.code==='rate_limited'?'For mange forespørgsler lige nu. Prøv igen om lidt.':e&&e.code==='image_rejected'?'Billedet kunne ikke bruges. Prøv et andet.':'AI kunne ikke læse kvitteringen. Prøv igen.';}
+ }catch(e){rc.items=null;rc.err=e&&e.code==='not_granted'?'API-nøglen blev afvist ('+str(e&&e.message,120)+'). Tjek den under indstillinger (tandhjulet).':e&&e.code==='rate_limited'?'For mange forespørgsler lige nu. Prøv igen om lidt.':e&&e.code==='image_rejected'?'Billedet kunne ikke bruges. Prøv et andet.':'AI kunne ikke læse kvitteringen ('+str(e&&e.message,140)+').';}
  rc.busy=false;draw();}
 function learn(k,v){k=str(k,100).toLowerCase();S.alias=S.alias.filter(function(a){return a.k!==k;});S.alias.push({k:k,v:str(v,100)});if(S.alias.length>100)S.alias.shift();}
 function addReceipt(){var n=0,names={};
