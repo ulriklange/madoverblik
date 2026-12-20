@@ -352,7 +352,7 @@ function start(){
   if(sn.exists()){S=norm(sn.data());try{localStorage.setItem(K,JSON.stringify(S));}catch(e){}}
   if(!fc||sn.exists()){clearTimeout(t);ready=true;cloud=true;msg='Synkroniseret';}
   redraw();
- },function(){clearTimeout(t);ready=true;cloud=false;msg='Ingen forbindelse eller adgang';redraw();});
+ },function(e){clearTimeout(t);ready=true;cloud=false;msg='Ingen forbindelse eller adgang ('+str(e&&(e.code||e.message),60)+')';redraw();});
 }
 draw();if(code)start();
 })();
