@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<title>Madlager</title>
+<meta name="theme-color" content="#2f7d5b">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--text:#1f2328;--muted:#5b6470;--line:#e5e2da;--accent:#2f7d5b;--on:#fff;--bad:#b4382f;--badbg:#fbe5e2;--warn:#7a4f00;--warnbg:#fdf0d4;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14181c;--card:#1d2329;--text:#e8edf1;--muted:#9aa7b2;--line:#2b343c;--accent:#4fd1a5;--on:#0b1f18;--bad:#ff8a80;--badbg:#3a2222;--warn:#f5c565;--warnbg:#3a3016;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14181c;--card:#1d2329;--text:#e8edf1;--muted:#9aa7b2;--line:#2b343c;--accent:#4fd1a5;--on:#0b1f18;--bad:#ff8a80;--badbg:#3a2222;--warn:#f5c565;--warnbg:#3a3016;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:680px;margin:0 auto;padding:16px 16px 48px}
+h1{font-size:1.5rem;margin:0}h2{font-size:1.05rem;margin:0 0 8px}
+.tb{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
+.meta{color:var(--muted);font-size:.88rem}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tab{flex:1;background:transparent;color:var(--muted);border:1px solid var(--line)}
+.tab.on{background:var(--accent);color:var(--on);border-color:var(--accent)}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer;border:0;border-radius:10px;padding:10px 14px;background:var(--accent);color:var(--on);font-weight:600;min-height:44px}
+button.ghost{background:transparent;color:var(--muted);font-weight:400;border:1px solid var(--line);padding:8px 12px;min-height:40px}
+button.on{background:var(--warnbg);color:var(--warn);border:1px solid var(--warn)}
+button:disabled{opacity:.5;cursor:default}
+input,select,textarea{min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>input[type=text]{flex:1 1 160px}
+.grow{flex:1 1 120px}
+.b{display:inline-block;font-size:.82rem;padding:2px 9px;border-radius:99px;margin:4px 6px 0 0}
+.b.bad{background:var(--badbg);color:var(--bad)}.b.warn{background:var(--warnbg);color:var(--warn)}.b.mut{background:var(--bg);color:var(--muted);border:1px solid var(--line)}
+.alert{border-color:var(--warn)}
+.name{font-weight:600;overflow-wrap:anywhere}
+.qty{display:inline-flex;align-items:center;gap:6px}
+.qty button{padding:4px 12px;min-height:36px}
+.empty{color:var(--muted);text-align:center;padding:24px 8px}
+.err{color:var(--bad);margin:8px 0}
+.chip{display:inline-block;background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:2px 10px;margin:2px 4px 2px 0;font-size:.88rem}
+.chip.miss{border-color:var(--warn);color:var(--warn)}
+label.sh{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+label.sh:last-child{border-bottom:0}
+label.sh input{width:22px;height:22px;accent-color:var(--accent);flex:none}
+label.sh.done span{text-decoration:line-through;color:var(--muted)}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import {getFirestore,initializeFirestore,persistentLocalCache,persistentMultipleTabManager,doc,setDoc,onSnapshot} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+const firebaseConfig={
+  apiKey:"AIzaSyDqG9kQAdqxA50pPJkWsEHF4CbK80PCUoc",
+  authDomain:"todo-liste-a9a4b.firebaseapp.com",
+  projectId:"todo-liste-a9a4b",
+  storageBucket:"todo-liste-a9a4b.firebasestorage.app",
+  messagingSenderId:"291569779546",
+  appId:"1:291569779546:web:bd4d9e03cb398c2c92a963"
+};
+(function(){
+var K='madlager-v1',CATS=['Køl','Frys','Tørvarer','Frugt og grønt','Andet'],UNITS=['stk','g','kg','l','pk'];
+var S={items:[],shop:[],plan:null,alias:[],people:2,days:5,prefs:''},tab='lager',msg='Henter…',ready=false,cloud=false,ref=null,busy=false,swapping=-1,openId=null,pane=false,noteSeen='',rc={busy:false,items:null,err:'',skat:false},rcCaps={maxCount:4,maxInputBytes:20e6,mediaTypes:['image/jpeg','image/png','image/webp']},err='',note='',filter='Alle';
+function $(i){return document.getElementById(i);}
+function p2(n){return (n<10?'0':'')+n;}
+function today(){var d=new Date();return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());}
+function diff(a){return Math.round((Date.parse(a+'T00:00:00')-Date.parse(today()+'T00:00:00'))/864e5);}
+function fmt(a){return new Date(a+'T00:00:00').toLocaleDateString('da-DK',{day:'numeric',month:'short'});}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
+function str(x,n){return String(x==null?'':x).slice(0,n||120);}
+function isD(x){return /^\d{4}-\d\d-\d\d$/.test(x||'');}
+function norm(d){var o={items:[],shop:[],plan:null,alias:[],people:2,days:5,prefs:''};d=d||{};
+ (Array.isArray(d.items)?d.items:[]).forEach(function(i){if(i&&typeof i.name==='string')o.items.push({id:str(i.id||uid(),20),name:str(i.name,100),qty:Math.max(1,Number(i.qty)||1),unit:str(i.unit||'stk',6),exp:isD(i.exp)?i.exp:'',cat:str(i.cat||'Andet',30),opened:!!i.opened,openedAt:isD(i.openedAt)?i.openedAt:''});});
+ (Array.isArray(d.shop)?d.shop:[]).forEach(function(i){if(i&&typeof i.name==='string')o.shop.push({id:str(i.id||uid(),20),name:str(i.name,100),qty:str(i.qty,30),cat:CATS.indexOf(i.cat)>=0?i.cat:'',done:!!i.done});});
+ if(d.plan&&Array.isArray(d.plan.dage))o.plan=JSON.parse(JSON.stringify(d.plan));
+ o.alias=(Array.isArray(d.alias)?d.alias:[]).filter(function(a){return a&&typeof a.k==='string'&&typeof a.v==='string'&&a.k&&a.v;}).slice(0,100).map(function(a){return{k:str(a.k,100).toLowerCase(),v:str(a.v,100)};});
+ o.people=Math.min(12,Math.max(1,Number(d.people)||2));o.days=[3,5,7].indexOf(Number(d.days))>=0?Number(d.days):5;o.prefs=str(d.prefs,300);return o;}
+try{var ls=localStorage.getItem(K);if(ls)S=norm(JSON.parse(ls));}catch(e){}
+function save(){try{localStorage.setItem(K,JSON.stringify(S));}catch(e){}
+ if(cloud&&ready&&ref)setDoc(ref,JSON.parse(JSON.stringify(S))).catch(function(){msg='Kunne ikke gemme i skyen';redraw();});}
+function el(t,a,k){var e=document.createElement(t);for(var x in (a||{})){var v=a[x];if(x==='text')e.textContent=v;else if(x==='class')e.className=v;else if(x.slice(0,2)==='on')e[x]=v;else if(v!==null)e.setAttribute(x,v);}(k||[]).forEach(function(c){e.appendChild(c);});return e;}
+function redraw(){var a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.type!=='checkbox')return;draw();}
+function opts(arr,sel){return arr.map(function(x){var o=el('option',{value:x,text:x});if(x===sel)o.selected=true;return o;});}
+
+function draw(){
+ var app=$('app');app.innerHTML='';
+ if(!code){welcome(app);return;}
+ app.appendChild(el('div',{class:'tb'},[el('h1',{text:'Madlager'}),el('span',{style:'display:flex;align-items:center;gap:8px'},[el('span',{class:'meta',text:msg}),bell(),gear()])]));
+ var open=S.shop.filter(function(s){return !s.done;}).length;
+ var tabs=el('div',{class:'tabs',role:'tablist'},[]);
+ [['lager','Lager'],['plan','Ugeplan'],['shop','Indkøb'+(open?' ('+open+')':'')]].forEach(function(t){
+  tabs.appendChild(el('button',{class:'tab'+(tab===t[0]?' on':''),role:'tab','aria-selected':tab===t[0]?'true':'false',text:t[1],onclick:function(){tab=t[0];err='';pane=false;draw();}}));});
+ app.appendChild(tabs);
+ if(!ready){app.appendChild(el('div',{class:'empty',text:'Henter dit lager…'}));return;}
+ if(cfg)cfgCard(app);
+ if(pane){var pc=el('div',{class:'card',style:'padding:10px 14px'},[]),tp=S.plan&&S.plan.tip?str(S.plan.tip,300):'';
+  if(note)pc.appendChild(el('div',{text:note}));
+  if(tp)pc.appendChild(el('div',{class:'meta',style:note?'margin-top:6px':'',text:'Tip: '+tp}));
+  if(!note&&!tp)pc.appendChild(el('div',{class:'meta',text:'Ingen beskeder.'}));
+  if(S.alias.length)pc.appendChild(el('div',{class:'row',style:'margin-top:8px'},[el('span',{class:'meta',text:'Husker '+S.alias.length+' rettelser fra kvitteringer.'}),el('button',{class:'ghost',text:'Glem dem',onclick:function(){S.alias=[];save();draw();}})]));
+  app.appendChild(pc);}
+ if(tab!=='shop')thawBanner(app);
+ if(tab==='lager')lager(app);else if(tab==='plan')plan(app);else shop(app);
+}
+
+function lager(app){
+ var ex=0,so=0,op=0,first=[];
+ S.items.forEach(function(it){var d=it.exp?diff(it.exp):null;if(d!==null&&d<=0)ex++;else if(d!==null&&d<=3)so++;if(it.opened)op++;if((d!==null&&d<=3)||it.opened)first.push(it.name);});
+ if(ex||so||op){var c=el('div',{class:'card alert'},[el('h2',{text:'Brug først'})]);
+  var l=[];if(ex)l.push([ex+' udløbet eller udløber i dag','bad']);if(so)l.push([so+' udløber inden 3 dage','warn']);if(op)l.push([op+' åbnet','warn']);
+  l.forEach(function(x){c.appendChild(el('span',{class:'b '+x[1],text:x[0]}));});
+  c.appendChild(el('div',{class:'meta',style:'margin-top:8px',text:first.slice(0,8).join(', ')}));app.appendChild(c);}
+ if(rcCaps||rc.items||rc.err)receiptCard(app);
+ var f=el('div',{class:'card'},[el('h2',{text:'Tilføj vare'}),
+  el('div',{class:'row'},[el('input',{type:'text',id:'nm',placeholder:'Fx mælk',maxlength:'100','aria-label':'Navn'}),
+   el('input',{type:'number',id:'qt',value:'1',min:'1',style:'width:76px','aria-label':'Antal'}),
+   el('select',{id:'un','aria-label':'Enhed'},opts(UNITS,'stk'))]),
+  el('div',{class:'row',style:'margin-top:8px'},[el('input',{type:'date',id:'ex',class:'grow','aria-label':'Udløbsdato'}),
+   el('select',{id:'ct',class:'grow','aria-label':'Kategori'},opts(CATS,'Køl')),
+   el('button',{text:'Tilføj',onclick:add})])]);
+ app.appendChild(f);
+ f.querySelector('#nm').onkeydown=function(e){if(e.key==='Enter')add();};
+ if(!S.items.length){app.appendChild(el('div',{class:'empty',text:'Lageret er tomt. Tilføj din første vare ovenfor.'}));return;}
+ var fs=el('select',{'aria-label':'Filter',style:'margin-bottom:12px',onchange:function(){filter=this.value;draw();}},opts(['Alle'].concat(CATS),filter));
+ app.appendChild(fs);
+ var lc=el('div',{class:'card',style:'padding:2px 12px'});
+ S.items.slice().sort(function(a,b){return (a.exp||'9999')<(b.exp||'9999')?-1:1;}).forEach(function(it){if(filter==='Alle'||it.cat===filter)lc.appendChild(card(it));});app.appendChild(lc);
+}
+function add(){var n=$('nm').value.trim();if(!n)return;
+ S.items.push({id:uid(),name:n,qty:Math.max(1,Number($('qt').value)||1),unit:$('un').value,exp:$('ex').value,cat:$('ct').value,opened:false,openedAt:''});
+ save();draw();setTimeout(function(){var i=$('nm');if(i)i.focus();},0);}
+function card(it){
+ var d=it.exp?diff(it.exp):null,b=[];
+ if(d!==null){if(d<0)b.push(['bad','Udløbet']);else if(d===0)b.push(['bad','Udløber i dag']);else if(d<=3)b.push(['warn','Om '+d+' d.']);else b.push(['mut',fmt(it.exp)]);}
+ if(it.opened){var o=it.openedAt?-diff(it.openedAt):0;b.push(['warn',o>0?'Åbnet '+o+' d.':'Åbnet']);}
+ var open=openId===it.id,r=el('div',{style:'padding:8px 0;border-bottom:1px solid var(--line)'},[]);
+ r.appendChild(el('div',{style:'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;cursor:pointer;min-height:36px',onclick:function(){openId=open?null:it.id;draw();}},[
+  el('div',{style:'min-width:0;flex:1 1 140px'},[el('span',{class:'name',text:it.name}),el('span',{class:'meta',text:'  '+it.qty+' '+it.unit+' · '+it.cat})]),
+  el('div',{},b.map(function(x){return el('span',{class:'b '+x[0],style:'margin:0 0 0 6px',text:x[1]});}))]));
+ if(open){
+  r.appendChild(el('div',{class:'row',style:'margin-top:8px'},[el('input',{type:'text',value:it.name,maxlength:'100','aria-label':'Navn',onchange:function(){var v=this.value.trim();if(v){it.name=v;save();draw();}}})]));
+  r.appendChild(el('div',{class:'row',style:'margin-top:8px'},[
+   el('span',{class:'qty'},[el('button',{class:'ghost','aria-label':'Færre',text:'−',onclick:function(){if(it.qty>1){it.qty--;save();draw();}}}),el('span',{text:String(it.qty)}),el('button',{class:'ghost','aria-label':'Flere',text:'+',onclick:function(){it.qty++;save();draw();}})]),
+   el('button',{class:it.opened?'on':'ghost',text:it.opened?'Åbnet':'Marker åbnet',onclick:function(){it.opened=!it.opened;it.openedAt=it.opened?today():'';save();draw();}}),
+   el('button',{class:'ghost',text:'Brugt op',onclick:function(){S.items=S.items.filter(function(x){return x.id!==it.id;});if(!S.shop.some(function(s){return s.name.toLowerCase()===it.name.toLowerCase();}))S.shop.push({id:uid(),name:it.name,qty:'',cat:it.cat,done:false});note=it.name+' er lagt på indkøbslisten.';openId=null;save();draw();}}),
+   el('button',{class:'ghost','aria-label':'Slet '+it.name,text:'✕',onclick:function(){S.items=S.items.filter(function(x){return x.id!==it.id;});openId=null;save();draw();}})]));
+  r.appendChild(el('div',{class:'row',style:'margin-top:8px'},[el('span',{class:'meta',text:'Udløber'}),el('input',{type:'date',value:it.exp||'','aria-label':'Udløbsdato',onchange:function(){it.exp=isD(this.value)?this.value:'';save();draw();}})]));
+ }
+ return r;}
+function cardOld(it){
+ var d=it.exp?diff(it.exp):null,b=[];
+ if(d!==null){if(d<0)b.push(['bad','Udløbet for '+(-d)+(d===-1?' dag':' dage')+' siden']);else if(d===0)b.push(['bad','Udløber i dag']);else if(d<=3)b.push(['warn','Udløber om '+d+(d===1?' dag':' dage')]);else b.push(['mut','Holder til '+fmt(it.exp)]);}
+ if(it.opened){var o=it.openedAt?-diff(it.openedAt):0;b.push(['warn',o<=0?'Åbnet i dag':'Åbnet for '+o+(o===1?' dag':' dage')+' siden']);}
+ var c=el('div',{class:'card'},[el('div',{class:'name',text:it.name}),el('div',{class:'meta',text:it.qty+' '+it.unit+' · '+it.cat})]);
+ var bw=el('div',{},b.map(function(x){return el('span',{class:'b '+x[0],text:x[1]});}));
+ if(!it.exp)bw.appendChild(el('input',{type:'date','aria-label':'Tilføj udløbsdato',style:'margin-top:6px',onchange:function(){if(isD(this.value)){it.exp=this.value;save();draw();}}}));
+ c.appendChild(bw);
+ c.appendChild(el('div',{class:'row',style:'margin-top:10px'},[
+  el('span',{class:'qty'},[el('button',{class:'ghost','aria-label':'Færre',text:'−',onclick:function(){if(it.qty>1){it.qty--;save();draw();}}}),el('span',{text:String(it.qty)}),el('button',{class:'ghost','aria-label':'Flere',text:'+',onclick:function(){it.qty++;save();draw();}})]),
+  el('button',{class:it.opened?'on':'ghost',text:it.opened?'Åbnet':'Marker åbnet',onclick:function(){it.opened=!it.opened;it.openedAt=it.opened?today():'';save();draw();}}),
+  el('button',{class:'ghost',text:'Brugt op',onclick:function(){S.items=S.items.filter(function(x){return x.id!==it.id;});if(!S.shop.some(function(s){return s.name.toLowerCase()===it.name.toLowerCase();}))S.shop.push({id:uid(),name:it.name,qty:'',cat:it.cat,done:false});note=it.name+' er lagt på indkøbslisten.';save();draw();}}),
+  el('button',{class:'ghost','aria-label':'Slet '+it.name,text:'✕',onclick:function(){S.items=S.items.filter(function(x){return x.id!==it.id;});save();draw();}})]));
+ return c;}
+
+function plan(app){
+ var c=el('div',{class:'card'},[el('h2',{text:'Aftensmad med AI'}),
+  el('div',{class:'row'},[el('label',{class:'meta',text:'Personer'}),el('input',{type:'number',id:'pp',min:'1',max:'12',value:String(S.people),style:'width:72px',onchange:function(){S.people=Math.min(12,Math.max(1,Number(this.value)||2));save();}}),
+   el('label',{class:'meta',text:'Dage'}),el('select',{id:'dd',onchange:function(){S.days=Number(this.value);save();}},[3,5,7].map(function(n){var o=el('option',{value:String(n),text:String(n)});if(n===S.days)o.selected=true;return o;}))]),
+  el('textarea',{id:'pf',rows:'2',placeholder:'Ønsker eller allergier, fx ingen fisk, børnevenligt',style:'width:100%;margin-top:8px',maxlength:'300',onchange:function(){S.prefs=str(this.value,300);save();}}),
+  el('button',{text:busy?'Tænker…':'Lav ugeplan',style:'margin-top:8px',disabled:busy?'':null,onclick:generate})]);
+ c.querySelector('#pf').value=S.prefs;
+ if(!busy)c.querySelector('button').removeAttribute('disabled');
+ app.appendChild(c);
+ if(err)app.appendChild(el('div',{class:'err',text:err}));
+ var p=S.plan;if(!p){app.appendChild(el('div',{class:'empty',text:'Ingen plan endnu. AI bruger dit lager og prioriterer varer, der snart udløber.'}));return;}
+ (p.dage||[]).forEach(function(d,i){
+  var k=el('div',{class:'card'},[el('div',{class:'meta',text:'Ret '+(i+1)+' · '+str(d.dag,30)}),el('div',{class:'name',text:str(d.ret,150)})]);
+  var u=(Array.isArray(d.bruger)?d.bruger:[]).map(function(x){return str(x,60);});
+  if(u.length){k.appendChild(el('div',{class:'meta',style:'margin-top:6px',text:'Fra lageret'}));u.forEach(function(x){k.appendChild(el('span',{class:'chip',text:x}));});}
+  var m=(Array.isArray(d.mangler)?d.mangler:[]);
+  if(m.length){k.appendChild(el('div',{class:'meta',style:'margin-top:6px',text:'Mangler'}));m.forEach(function(x){k.appendChild(el('span',{class:'chip miss',text:(x&&x.antal?str(x.antal,30)+' ':'')+str(x&&x.navn,60)}));});}
+  var fz=frozenFor(d);if(fz.length)k.appendChild(el('div',{class:'meta',style:'margin-top:6px',text:'Fra fryseren: '+fz.join(', ')}));
+  k.appendChild(el('div',{class:'row',style:'margin-top:10px'},[el('button',{class:'ghost',text:swapping===i?'Finder ny ret…':'Skift ret',disabled:(busy||swapping!==-1)?'':null,onclick:function(){swap(i);}}),el('select',{'aria-label':'Byt plads med en anden ret',disabled:(busy||swapping!==-1)?'':null,onchange:function(){moveDay(i,Number(this.value));}},[el('option',{value:'',text:'Byt plads med…'})].concat(p.dage.map(function(x,j){return j===i?null:el('option',{value:String(j),text:'Ret '+(j+1)+' · '+str(x.dag,30)});}).filter(Boolean)))]));
+  app.appendChild(k);});
+ 
+}
+async function generate(){
+ var sample=null;sample=aiFn();
+ if(!sample){err='Indsæt din Anthropic API-nøgle under indstillinger (tandhjulet), før du bruger AI.';draw();return;}
+ S.people=Math.min(12,Math.max(1,Number($('pp').value)||2));S.prefs=str($('pf').value,300);
+ var inv=S.items.map(function(i){return '- '+i.name+' | '+i.qty+' '+i.unit+' | '+i.cat+' | '+(i.exp?'udløber '+i.exp:'ingen dato')+(i.opened?' | åbnet':'');}).join('\n')||'(lageret er tomt)';
+ var wd=new Date().toLocaleDateString('da-DK',{weekday:'long'});
+ var prompt='Du er madplanlægger. I dag er '+today()+' ('+wd+'). Husstand: '+S.people+' personer. Planlæg aftensmad for '+S.days+' dage, start i dag.\nØnsker og allergier: '+(S.prefs||'ingen')+'.\nLager:\n'+inv+'\n\nRegler: Brug først varer der snart udløber eller er åbnet. Vælg enkle, realistiske hverdagsretter. Antag at basisvarer som salt, peber, olie og sukker findes. Under mangler skal kun stå varer, der ikke findes i lageret. Skriv varer fra lageret med præcis det navn, de har i lageret.\nSvar KUN som JSON: {"dage":[{"dag":"Mandag","ret":"...","bruger":["vare fra lageret"],"mangler":[{"navn":"...","antal":"500 g"}]}],"indkoeb":[{"navn":"...","antal":"...","kat":"Køl, Frys, Tørvarer, Frugt og grønt eller Andet"}],"tip":"kort tip om madspild"}\n"indkoeb" er den samlede liste over manglende varer uden dubletter.';
+ busy=true;err='';draw();
+ try{
+  var r=await sample.json(prompt,{cache:false});
+  if(!r||!Array.isArray(r.dage))throw new Error('format');
+  S.plan={dage:r.dage.slice(0,7).map(function(d){return{dag:str(d.dag,30),ret:str(d.ret,150),bruger:(Array.isArray(d.bruger)?d.bruger:[]).slice(0,12).map(function(x){return str(x,60);}),mangler:(Array.isArray(d.mangler)?d.mangler:[]).slice(0,15).map(function(x){return{navn:str(x&&x.navn,60),antal:str(x&&x.antal,30)};})};}),tip:str(r.tip,300)};
+  var n=0;(Array.isArray(r.indkoeb)?r.indkoeb:[]).slice(0,60).forEach(function(x){var nm=str(x&&x.navn,100).trim();if(nm&&!S.shop.some(function(s){return s.name.toLowerCase()===nm.toLowerCase();})){S.shop.push({id:uid(),name:nm,qty:str(x.antal,30),cat:CATS.indexOf(x.kat)>=0?x.kat:'',done:false});n++;}});
+  note=n?n+' varer er lagt på indkøbslisten.':'';save();
+ }catch(e){err=e&&e.code==='not_granted'?'API-nøglen blev afvist. Tjek den under indstillinger (tandhjulet).':e&&e.code==='rate_limited'?'For mange forespørgsler lige nu. Prøv igen om lidt.':'AI kunne ikke lave en plan. Prøv igen.';}
+ busy=false;draw();
+}
+
+async function swap(i){
+ var sample=null;sample=aiFn();
+ if(!sample){err='Indsæt din Anthropic API-nøgle under indstillinger (tandhjulet), før du bruger AI.';draw();return;}
+ var p=S.plan,old=p.dage[i];
+ var inv=S.items.map(function(x){return '- '+x.name+' | '+x.qty+' '+x.unit+' | '+x.cat+' | '+(x.exp?'udløber '+x.exp:'ingen dato')+(x.opened?' | åbnet':'');}).join('\n')||'(lageret er tomt)';
+ var others=p.dage.filter(function(_,j){return j!==i;}).map(function(d){return str(d.ret,150);}).join('; ');
+ var prompt='Du er madplanlægger. I dag er '+today()+'. Husstand: '+S.people+' personer. Ønsker og allergier: '+(S.prefs||'ingen')+'.\nLager:\n'+inv+'\n\nFind en anden aftensmadsret til '+str(old.dag,30)+' i stedet for "'+str(old.ret,150)+'". Den må ikke ligne de andre dage: '+(others||'ingen')+'. Foreslå heller ikke disse tidligere forslag: '+((Array.isArray(old.prev)?old.prev:[]).map(function(x){return str(x,150);}).join('; ')||'ingen')+'. Brug helst varer fra lageret, især dem der snart udløber eller er åbnet. Antag at basisvarer som salt, peber, olie og sukker findes. Under mangler skal kun stå varer, der ikke findes i lageret. Skriv varer fra lageret med præcis det navn, de har i lageret.\nSvar KUN som JSON: {"ret":"...","bruger":["vare fra lageret"],"mangler":[{"navn":"...","antal":"500 g","kat":"Køl, Frys, Tørvarer, Frugt og grønt eller Andet"}]}';
+ swapping=i;err='';note='';draw();
+ try{
+  var r=await sample.json(prompt,{cache:false});
+  if(!r||typeof r.ret!=='string')throw new Error('format');
+  var nw={dag:old.dag,ret:str(r.ret,150),bruger:(Array.isArray(r.bruger)?r.bruger:[]).slice(0,12).map(function(x){return str(x,60);}),mangler:(Array.isArray(r.mangler)?r.mangler:[]).slice(0,15).map(function(x){return{navn:str(x&&x.navn,60),antal:str(x&&x.antal,30),cat:CATS.indexOf(x&&x.kat)>=0?x.kat:''};})};
+  var oldN=(Array.isArray(old.mangler)?old.mangler:[]).map(function(m){return str(m&&m.navn,60).toLowerCase();}),keep={};
+  p.dage.forEach(function(d,j){if(j!==i)(Array.isArray(d.mangler)?d.mangler:[]).forEach(function(m){keep[str(m&&m.navn,60).toLowerCase()]=1;});});
+  S.shop=S.shop.filter(function(s){var k=s.name.toLowerCase();return !(oldN.indexOf(k)>=0&&!s.done&&!keep[k]);});
+  nw.mangler.forEach(function(m){var nm=m.navn.trim();if(nm&&!S.shop.some(function(s){return s.name.toLowerCase()===nm.toLowerCase();}))S.shop.push({id:uid(),name:nm,qty:m.antal,cat:m.cat||'',done:false});});
+  var same=function(a){return str(a,150).toLowerCase()===nw.ret.toLowerCase();};if(!nw.ret||same(old.ret)||(Array.isArray(old.prev)?old.prev:[]).some(same))throw new Error('samme ret');
+  nw.prev=[str(old.ret,150)].concat(Array.isArray(old.prev)?old.prev:[]).slice(0,5);var cur=S.plan;if(cur&&Array.isArray(cur.dage)&&cur.dage[i])cur.dage[i]=nw;if(!cur||!cur.dage||cur.dage[i]!==nw)throw new Error('planen kunne ikke opdateres');note=str(old.dag,30)+': '+str(old.ret,60)+' er skiftet til '+nw.ret+', og indkøbslisten er opdateret.';save();
+ }catch(e){err=e&&e.code==='not_granted'?'API-nøglen blev afvist. Tjek den under indstillinger (tandhjulet).':e&&e.code==='rate_limited'?'For mange forespørgsler lige nu. Prøv igen om lidt.':'AI kunne ikke finde en ny ret ('+str(e&&e.message,80)+'). Prøv igen.';}
+ swapping=-1;draw();
+}
+function wd(n){var d=new Date();d.setDate(d.getDate()+n);return d.toLocaleDateString('da-DK',{weekday:'long'}).toLowerCase();}
+function frozenFor(d){var b=(Array.isArray(d.bruger)?d.bruger:[]).map(function(x){return str(x,60).toLowerCase();});return S.items.filter(function(it){if(it.cat!=='Frys')return false;var n=it.name.toLowerCase();return b.some(function(x){return x.length>2&&(x.indexOf(n)>=0||n.indexOf(x)>=0);});}).map(function(it){return it.name;});}
+function thawBanner(app){var p=S.plan;if(!p||!Array.isArray(p.dage))return;var tw=wd(0),tm=wd(1),L=[];
+ p.dage.forEach(function(d,n){var w=str(d.dag,30).toLowerCase(),f=frozenFor(d);if(!f.length)return;
+  if(w===tw)L.push('Tag op nu: '+f.join(', ')+' (ret '+(n+1)+')');
+  else if(w===tm)L.push('Tag op i dag: '+f.join(', ')+' (ret '+(n+1)+')');});
+ if(!L.length)return;var c=el('div',{class:'card alert',style:'padding:10px 14px'},[]);
+ L.forEach(function(t,j){c.appendChild(el('div',{style:j?'margin-top:4px':'',text:t}));});app.appendChild(c);}
+var ORDER=['Frugt og grønt','Køl','Tørvarer','Frys','Andet'];
+var KW={'Frys':['frost','frossen','frosne'],'Tørvarer':['dåse','hakkede tomat','tomatpuré','pasta','spaghetti','penne','makaroni','nudler','linser','kikærter','bouillon','fond','krydder','kokosmælk','kaffe','eddike','ketchup','sennep','müsli','cornflakes','couscous','bulgur','honning','marmelade','knækbrød','havregryn','sukker','brød'],'Køl':['mælk','ost','smør','yoghurt','skyr','fløde','æg','kød','kylling','svine','flæsk','pølse','skinke','bacon','fisk','laks','torsk','leverpostej','pålæg','rejer','hakket','frikadelle','tofu','cremefraiche','kefir'],'Frugt og grønt':['løg','gulerød','kartof','tomat','agurk','salat','peberfrugt','æble','banan','citron','lime','broccoli','blomkål','spinat','svamp','champignon','porre','kål','avocado','frugt','grønt','appelsin','pære','vindrue','bær','squash','aubergine','majs','persille','dild','ingefær','selleri','radise','rodfrugt']};
+function guess(n){n=' '+n.toLowerCase()+' ';var o=['Frys','Tørvarer','Køl','Frugt og grønt'],i,j;
+ for(i=0;i<o.length;i++){if(i===1&&/ (ris|mel|te|salt|peber|olie) /.test(n))return 'Tørvarer';for(j=0;j<KW[o[i]].length;j++)if(n.indexOf(KW[o[i]][j])>=0)return o[i];}
+ return 'Andet';}
+function catOf(s){return CATS.indexOf(s.cat)>=0?s.cat:guess(s.name);}
+function shopSorted(){return S.shop.slice().sort(function(a,b){var d=ORDER.indexOf(catOf(a))-ORDER.indexOf(catOf(b));return d||a.name.localeCompare(b.name,'da');});}
+function moveDay(i,j){var p=S.plan;if(!p||!Array.isArray(p.dage)||!p.dage[i]||!p.dage[j]||i===j)return;var a=p.dage[i],b=p.dage[j];
+ ['ret','bruger','mangler','prev'].forEach(function(k){var t=a[k];if(b[k]===undefined)delete a[k];else a[k]=b[k];if(t===undefined)delete b[k];else b[k]=t;});
+ note='Ret '+(i+1)+' og ret '+(j+1)+' har byttet plads.';save();draw();}
+function bell(){var dot=note&&note!==noteSeen;
+ var b=el('button',{class:'ghost','aria-label':'Beskeder',style:'position:relative;padding:6px 10px;min-height:36px',onclick:function(){pane=!pane;if(pane)noteSeen=note;draw();}},[]);
+ b.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>';
+ if(dot)b.appendChild(el('span',{style:'position:absolute;top:4px;right:6px;width:9px;height:9px;border-radius:50%;background:var(--bad)'}));
+ return b;}
+function addDays(n){var d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());}
+function receiptCard(app){
+ var c=el('div',{class:'card'},[el('h2',{text:'Kvittering'})]);
+ if(rc.items){
+  c.appendChild(el('div',{class:'meta',style:'margin-bottom:6px',text:rc.items.length+' varer fundet. Ret kategorien, og fjern flueben ved det, du ikke vil have med.'}));
+  rc.items.forEach(function(x){
+   var cb=el('input',{type:'checkbox'});cb.checked=x.on;cb.onchange=function(){x.on=cb.checked;};
+   c.appendChild(el('div',{style:'display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)'},[cb,el('span',{class:'meta',text:x.qty+' '+x.unit+(x.dage?' · ca. '+x.dage+' d.':'')}),el('input',{type:'text',value:x.name,maxlength:'100','aria-label':'Navn',style:'flex:1 1 130px',oninput:function(){x.name=this.value;}}),el('select',{'aria-label':'Kategori for '+x.name,onchange:function(){x.cat=this.value;}},opts(CATS,x.cat))]));});
+  var sk=el('input',{type:'checkbox'});sk.checked=rc.skat;sk.onchange=function(){rc.skat=sk.checked;};
+  c.appendChild(el('label',{class:'sh',style:'border-bottom:0'},[sk,el('span',{class:'meta',style:'flex:1',text:'Sæt udløbsdato ud fra AI’s skøn (kan være forkert)'})]));
+  c.appendChild(el('div',{class:'row',style:'margin-top:8px'},[el('button',{text:'Læg i lageret',onclick:addReceipt}),el('button',{class:'ghost',text:'Annuller',onclick:function(){rc.items=null;draw();}})]));
+ }else{
+  c.appendChild(el('div',{class:'meta',style:'margin-bottom:8px',text:'Tag et billede af kvitteringen, så finder AI varerne og kategorierne.'}));
+  c.appendChild(el('input',{type:'file',id:'rf',accept:(rcCaps&&rcCaps.mediaTypes?rcCaps.mediaTypes.join(','):'image/*'),multiple:'',style:'display:none',onchange:function(){var f=Array.prototype.slice.call(this.files);this.value='';receipt(f);}}));
+  c.appendChild(el('button',{text:rc.busy?'Læser kvittering…':'Vedhæft kvittering',disabled:rc.busy?'':null,onclick:function(){$('rf').click();}}));
+ }
+ if(rc.err)c.appendChild(el('div',{class:'err',text:rc.err}));
+ app.appendChild(c);}
+async function receipt(files){
+ var sample=null;sample=aiFn();
+ if(!files.length)return;
+ if(!sample){rc.err='Indsæt din Anthropic API-nøgle under indstillinger (tandhjulet), før du bruger AI.';draw();return;}
+ if(files.length>rcCaps.maxCount){rc.err='Du kan højst vælge '+rcCaps.maxCount+' billeder ad gangen.';draw();return;}
+ if(files.some(function(f){return f.size>rcCaps.maxInputBytes;})){rc.err='Billedet er for stort. Prøv et mindre.';draw();return;}
+ rc.busy=true;rc.err='';draw();
+ var prompt='Billederne er en dansk dagligvarekvittering (eventuelt flere dele af den samme). Udtræk kun fødevarer og dagligvarer, der skal ligge i et køkkenlager. Spring pant, poser, rabatter, totaler og ikke-madvarer over. Skriv varenavne som almindeligt dansk uden forkortelser og uden mærke, fx Letmælk i stedet for LETMÆLK 1L ARLA. Forkortelser er danske fødevarer: kyl. er kylling (ikke kølet), hak. er hakket, øko. eller ø er økologisk, svin. er svinekød, kart. er kartofler, tom. er tomat, yog. er yoghurt, leverp. er leverpostej, rugbr. er rugbrød. Er du i tvivl, vælg den mest sandsynlige fødevare. Brug antal enheder købt; for varer solgt efter vægt sæt antal 1 og enhed stk. enhed er en af: stk, g, kg, l, pk. kat er en af: Køl, Frys, Tørvarer, Frugt og grønt, Andet. dage er typisk holdbarhed i dage fra køb, eller null hvis den er lang eller ukendt.'+(S.alias.length?' Tidligere rettelser, brug dem: '+S.alias.slice(-40).map(function(a){return a.k+' = '+a.v;}).join('; ')+'.':'')+'\nSvar KUN som JSON: {"varer":[{"navn":"Letmælk","antal":1,"enhed":"l","kat":"Køl","dage":7}]}';
+ try{
+  var r=await sample.json(prompt,{images:files,cache:false});
+  var list=Array.isArray(r&&r.varer)?r.varer:[];
+  rc.items=list.slice(0,80).map(function(x){var nm=str(x&&x.navn,100).trim(),dg=Math.round(Number(x&&x.dage));return{on:true,orig:nm,name:(S.alias.filter(function(a){return a.k===nm.toLowerCase();})[0]||{v:nm}).v,qty:Math.min(99,Math.max(1,Math.round(Number(x&&x.antal))||1)),unit:UNITS.indexOf(x&&x.enhed)>=0?x.enhed:'stk',cat:CATS.indexOf(x&&x.kat)>=0?x.kat:guess(nm),dage:dg>0&&dg<=365?dg:0};}).filter(function(x){return x.name;});
+  if(!rc.items.length){rc.items=null;rc.err='Jeg kunne ikke finde varer på billedet. Prøv et skarpere billede af hele kvitteringen.';}
+ }catch(e){rc.items=null;rc.err=e&&e.code==='not_granted'?'API-nøglen blev afvist. Tjek den under indstillinger (tandhjulet).':e&&e.code==='rate_limited'?'For mange forespørgsler lige nu. Prøv igen om lidt.':e&&e.code==='image_rejected'?'Billedet kunne ikke bruges. Prøv et andet.':'AI kunne ikke læse kvitteringen. Prøv igen.';}
+ rc.busy=false;draw();}
+function learn(k,v){k=str(k,100).toLowerCase();S.alias=S.alias.filter(function(a){return a.k!==k;});S.alias.push({k:k,v:str(v,100)});if(S.alias.length>100)S.alias.shift();}
+function addReceipt(){var n=0,names={};
+ rc.items.forEach(function(x){x.name=x.name.trim();if(!x.on||!x.name)return;if(x.orig&&x.name.toLowerCase()!==x.orig.toLowerCase())learn(x.orig,x.name);S.items.push({id:uid(),name:x.name,qty:x.qty,unit:x.unit,exp:rc.skat&&x.dage?addDays(x.dage):'',cat:x.cat,opened:false,openedAt:''});names[x.name.toLowerCase()]=1;n++;});
+ S.shop=S.shop.filter(function(s){return !names[s.name.toLowerCase()];});
+ rc.items=null;note=n+' varer er lagt i lageret fra kvitteringen.';save();draw();}
+function shop(app){
+ var f=el('div',{class:'card row'},[el('input',{type:'text',id:'sn',placeholder:'Tilføj til indkøbslisten',maxlength:'100','aria-label':'Vare'}),el('select',{id:'sc','aria-label':'Kategori'},opts(['Auto'].concat(CATS),'Auto')),el('button',{text:'Tilføj',onclick:addShop})]);
+ f.querySelector('#sn').onkeydown=function(e){if(e.key==='Enter')addShop();};app.appendChild(f);
+ if(!S.shop.length){app.appendChild(el('div',{class:'empty',text:'Indkøbslisten er tom. Lav en ugeplan, eller tryk Brugt op på en vare.'}));return;}
+ var c=el('div',{class:'card'},[]);
+ var lastCat=null;shopSorted().forEach(function(s){var gc=catOf(s);if(gc!==lastCat){lastCat=gc;c.appendChild(el('h2',{style:'margin:12px 0 0;font-size:.95rem;color:var(--muted)',text:gc}));}var cb=el('input',{type:'checkbox'});cb.checked=s.done;cb.onchange=function(){s.done=cb.checked;save();draw();};
+  c.appendChild(el('label',{class:'sh'+(s.done?' done':'')},[cb,el('span',{style:'flex:1',text:(s.qty?s.qty+' ':'')+s.name}),el('button',{class:'ghost','aria-label':'Fjern '+s.name,text:'✕',onclick:function(e){e.preventDefault();S.shop=S.shop.filter(function(x){return x.id!==s.id;});save();draw();}})]));});
+ app.appendChild(c);
+ var any=S.shop.some(function(s){return s.done;});
+ app.appendChild(el('div',{class:'row'},[
+  el('button',{text:'Læg købte i lageret',disabled:any?null:'',onclick:function(){S.shop.filter(function(s){return s.done;}).forEach(function(s){S.items.push({id:uid(),name:s.name,qty:1,unit:'stk',exp:'',cat:catOf(s),opened:false,openedAt:''});});S.shop=S.shop.filter(function(s){return !s.done;});note='Varerne er lagt i lageret. Tilføj udløbsdato dér.';tab='lager';save();draw();}}),
+  el('button',{class:'ghost',text:'Kopiér liste',onclick:function(){var t=S.shop.filter(function(s){return !s.done;}).map(function(s){return '- '+(s.qty?s.qty+' ':'')+s.name;}).join('\n');try{navigator.clipboard.writeText(t).then(function(){note='Listen er kopieret.';draw();},function(){note='Kunne ikke kopiere.';draw();});}catch(e){note='Kunne ikke kopiere.';draw();}}})]));
+ if(any)app.querySelector('.row button').removeAttribute('disabled');
+}
+function addShop(){var n=$('sn').value.trim();if(!n)return;S.shop.push({id:uid(),name:n,qty:'',cat:$('sc').value==='Auto'?'':$('sc').value,done:false});save();draw();setTimeout(function(){var i=$('sn');if(i)i.focus();},0);}
+
+var MODEL='claude-sonnet-5-5',CK='madlager-kode',AK='madlager-key',CODE_RE=/^[a-z0-9]{16,64}$/;
+var code=null,cfg=false,db=null,fsApp=null,unsub=null,KEY='';
+try{var hh=(location.hash||'').slice(1);if(CODE_RE.test(hh)){localStorage.setItem(CK,hh);history.replaceState(null,'',location.pathname+location.search);}code=localStorage.getItem(CK);KEY=localStorage.getItem(AK)||'';}catch(e){}
+if(code&&!CODE_RE.test(code))code=null;
+function readCode(x){var m=String(x).trim().match(/([a-z0-9]{16,64})$/);return m?m[1]:null;}
+function newCode(){var a=new Uint8Array(20);crypto.getRandomValues(a);return Array.from(a,function(b){return 'abcdefghijkmnpqrstuvwxyz23456789'[b%32];}).join('');}
+function aiFn(){return KEY?{json:callAI}:null;}
+async function prep(f){var bm=await createImageBitmap(f),k=Math.min(1,2000/Math.max(bm.width,bm.height)),c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.85).split(',')[1];}
+async function callAI(prompt,o){
+ var content=[],imgs=(o&&o.images)||[],i;
+ for(i=0;i<imgs.length;i++)content.push({type:'image',source:{type:'base64',media_type:'image/jpeg',data:await prep(imgs[i])}});
+ content.push({type:'text',text:prompt});
+ var res;
+ try{res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':KEY,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:MODEL,max_tokens:4096,messages:[{role:'user',content:content}]})});}
+ catch(e){throw{code:'network',message:'Ingen forbindelse'};}
+ if(res.status===401||res.status===403)throw{code:'not_granted',message:'Nøglen blev afvist'};
+ if(res.status===429)throw{code:'rate_limited',message:'For mange forespørgsler'};
+ if(!res.ok)throw{code:'upstream_error',message:'HTTP '+res.status};
+ var j=await res.json(),t=(j.content||[]).map(function(c){return c.text||'';}).join(''),m=t.match(/\{[\s\S]*\}/);
+ if(!m)throw{code:'invalid_json',message:'Svaret var ikke JSON'};
+ try{return JSON.parse(m[0]);}catch(e){throw{code:'invalid_json',message:'Ugyldigt JSON-svar'};}
+}
+function gear(){var b=el('button',{class:'ghost','aria-label':'Indstillinger',style:'padding:6px 10px;min-height:36px',onclick:function(){cfg=!cfg;draw();}},[]);
+ b.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
+ return b;}
+function setCode(c,keep){code=c;try{localStorage.setItem(CK,c);}catch(e){}if(!keep)S=norm({});start();draw();}
+function welcome(app){
+ app.appendChild(el('h1',{style:'margin-bottom:12px',text:'Madlager'}));
+ app.appendChild(el('div',{class:'card'},[el('div',{class:'name',text:'Start et nyt lager'}),el('div',{class:'meta',style:'margin:6px 0 12px',text:'Opretter en privat kode, som du kan dele med husstanden som et link.'}),el('button',{text:'Kom i gang',onclick:function(){setCode(newCode(),true);}})]));
+ var inp=el('input',{type:'text',placeholder:'Indsæt kode eller link'});
+ app.appendChild(el('div',{class:'card'},[el('div',{class:'name',text:'Jeg har en kode'}),el('div',{class:'row',style:'margin-top:10px'},[inp,el('button',{text:'Åbn',onclick:function(){var c=readCode(inp.value);if(c)setCode(c,false);else{inp.value='';inp.placeholder='Ugyldig kode';}}})])]));
+}
+function cfgCard(app){
+ var c=el('div',{class:'card'},[el('h2',{text:'Indstillinger'}),el('div',{class:'meta',style:'margin-bottom:6px',text:'AI bruger din egen Anthropic API-nøgle, som kun gemmes i denne browser.'})]);
+ var ki=el('input',{type:'password',placeholder:'sk-ant-…',autocomplete:'off',value:KEY,'aria-label':'API-nøgle',style:'flex:1 1 200px'});
+ c.appendChild(el('div',{class:'row'},[ki,el('button',{text:'Gem',onclick:function(){KEY=ki.value.trim();try{localStorage.setItem(AK,KEY);}catch(e){}note=KEY?'API-nøglen er gemt på denne enhed.':'API-nøglen er fjernet.';cfg=false;draw();}})]));
+ var link=location.origin+location.pathname+'#'+code,li=el('input',{type:'text',readonly:'','aria-label':'Delingslink',value:link});li.onfocus=function(){li.select();};
+ c.appendChild(el('div',{class:'meta',style:'margin:12px 0 6px',text:'Del linket med husstanden, så I ser det samme lager. Alle med linket kan ændre det. Hver person bruger sin egen API-nøgle.'}));
+ c.appendChild(el('div',{class:'row'},[li,el('button',{text:'Kopiér',onclick:function(){try{navigator.clipboard.writeText(link).then(function(){note='Linket er kopieret.';draw();},function(){li.select();});}catch(e){li.select();}}})]));
+ c.appendChild(el('button',{class:'ghost',style:'margin-top:8px',text:'Skift kode',onclick:function(){try{localStorage.removeItem(CK);}catch(e){}location.reload();}}));
+ app.appendChild(c);}
+function start(){
+ fsApp=fsApp||initializeApp(firebaseConfig);
+ if(!db){try{db=initializeFirestore(fsApp,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});}catch(e){db=getFirestore(fsApp);}}
+ if(unsub)unsub();ready=false;cloud=false;msg='Henter\u2026';
+ ref=doc(db,'madlager',code);
+ var t=setTimeout(function(){if(!ready){ready=true;msg='Kun p\u00e5 denne enhed';draw();}},8000);
+ unsub=onSnapshot(ref,function(sn){
+  var fc=sn.metadata.fromCache;
+  if(sn.exists()){S=norm(sn.data());try{localStorage.setItem(K,JSON.stringify(S));}catch(e){}}
+  if(!fc||sn.exists()){clearTimeout(t);ready=true;cloud=true;msg='Synkroniseret';}
+  redraw();
+ },function(){clearTimeout(t);ready=true;cloud=false;msg='Ingen forbindelse eller adgang';redraw();});
+}
+draw();if(code)start();
+})();
+</script>
+</body>
+</html>
