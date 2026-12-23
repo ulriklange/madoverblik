@@ -128,7 +128,6 @@ function lager(app){
 }
 function add(){var n=$('nm').value.trim();if(!n)return;
  S.items.push({id:uid(),name:n,qty:Math.max(1,Number($('qt').value)||1),unit:$('un').value,exp:$('ex').value,cat:$('ct').value,opened:false,openedAt:''});
- $('nm').value='';$('qt').value='1';$('ex').value='';
  save();draw();setTimeout(function(){var i=$('nm');if(i)i.focus();},0);}
 function card(it){
  var d=it.exp?diff(it.exp):null,b=[];
@@ -299,7 +298,7 @@ function shop(app){
   el('button',{class:'ghost',text:'Kopiér liste',onclick:function(){var t=S.shop.filter(function(s){return !s.done;}).map(function(s){return '- '+(s.qty?s.qty+' ':'')+s.name;}).join('\n');try{navigator.clipboard.writeText(t).then(function(){note='Listen er kopieret.';draw();},function(){note='Kunne ikke kopiere.';draw();});}catch(e){note='Kunne ikke kopiere.';draw();}}})]));
  if(any)app.querySelector('.row button').removeAttribute('disabled');
 }
-function addShop(){var n=$('sn').value.trim();if(!n)return;S.shop.push({id:uid(),name:n,qty:'',cat:$('sc').value==='Auto'?'':$('sc').value,done:false});$('sn').value='';save();draw();setTimeout(function(){var i=$('sn');if(i)i.focus();},0);}
+function addShop(){var n=$('sn').value.trim();if(!n)return;S.shop.push({id:uid(),name:n,qty:'',cat:$('sc').value==='Auto'?'':$('sc').value,done:false});save();draw();setTimeout(function(){var i=$('sn');if(i)i.focus();},0);}
 
 var MODEL='gemini-3.8-flash',CK='madlager-kode',AK='madlager-gemini-key',CODE_RE=/^[a-z0-9]{16,64}$/;
 var code=null,cfg=false,db=null,fsApp=null,unsub=null,KEY='';
@@ -353,7 +352,7 @@ function start(){
   if(sn.exists()){S=norm(sn.data());try{localStorage.setItem(K,JSON.stringify(S));}catch(e){}}
   if(!fc||sn.exists()){clearTimeout(t);ready=true;cloud=true;msg='Synkroniseret';}
   redraw();
- },function(e){clearTimeout(t);ready=true;cloud=false;msg='Ingen forbindelse eller adgang ('+str(e&&(e.code||e.message),60)+')';redraw();});
+ },function(){clearTimeout(t);ready=true;cloud=false;msg='Ingen forbindelse eller adgang';redraw();});
 }
 draw();if(code)start();
 })();
