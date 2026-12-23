@@ -85,7 +85,7 @@ function opts(arr,sel){return arr.map(function(x){var o=el('option',{value:x,tex
 function draw(){
  var app=$('app');app.innerHTML='';
  if(!code){welcome(app);return;}
- app.appendChild(el('div',{class:'tb'},[el('h1',{text:'Madlager'}),el('span',{style:'display:flex;align-items:center;gap:8px'},[el('span',{class:'meta',text:msg}),bell(),gear()])]));
+ app.appendChild(el('div',{class:'tb'},[el('h1',{text:'Madlager v6'}),el('span',{style:'display:flex;align-items:center;gap:8px'},[el('span',{class:'meta',text:msg}),bell(),gear()])]));
  var open=S.shop.filter(function(s){return !s.done;}).length;
  var tabs=el('div',{class:'tabs',role:'tablist'},[]);
  [['lager','Lager'],['plan','Ugeplan'],['shop','Indkøb'+(open?' ('+open+')':'')]].forEach(function(t){
@@ -343,7 +343,7 @@ function cfgCard(app){
  app.appendChild(c);}
 function start(){
  fsApp=fsApp||initializeApp(firebaseConfig);
- if(!db){try{db=initializeFirestore(fsApp,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});}catch(e){db=getFirestore(fsApp);}}
+ if(!db){try{db=initializeFirestore(fsApp,{experimentalForceLongPolling:true});}catch(e){db=getFirestore(fsApp);}}
  if(unsub)unsub();ready=false;cloud=false;msg='Henter\u2026';
  ref=doc(db,'madlager',code);
  var t=setTimeout(function(){if(!ready){ready=true;msg='Kun p\u00e5 denne enhed';draw();}},8000);
