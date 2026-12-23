@@ -51,12 +51,12 @@ label.sh.done span{text-decoration:line-through;color:var(--muted)}
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import {getFirestore,initializeFirestore,persistentLocalCache,persistentMultipleTabManager,doc,setDoc,onSnapshot} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 const firebaseConfig={
-  apiKey:"AIzaSyDqG9kQAdqxA50pPJkWsEHF4CbK80PCUoc",
-  authDomain:"todo-liste-a9a4b.firebaseapp.com",
-  projectId:"todo-liste-a9a4b",
-  storageBucket:"todo-liste-a9a4b.firebasestorage.app",
-  messagingSenderId:"291569779546",
-  appId:"1:291569779546:web:bd4d9e03cb398c2c92a963"
+  apiKey:"AIzaSyBv_rciDaeoA9vkXRfZFpUBR0d8DzedNI0",
+  authDomain:"husholdning-8b8f9.firebaseapp.com",
+  projectId:"husholdning-8b8f9",
+  storageBucket:"husholdning-8b8f9.firebasestorage.app",
+  messagingSenderId:"798217534524",
+  appId:"1:798217534524:web:c90bec7afc952c0d811739"
 };
 (function(){
 var K='madlager-v1',CATS=['Køl','Frys','Tørvarer','Frugt og grønt','Andet'],UNITS=['stk','g','kg','l','pk'];
@@ -352,7 +352,7 @@ function start(){
   if(sn.exists()){S=norm(sn.data());try{localStorage.setItem(K,JSON.stringify(S));}catch(e){}}
   if(!fc||sn.exists()){clearTimeout(t);ready=true;cloud=true;msg='Synkroniseret';}
   redraw();
- },function(){clearTimeout(t);ready=true;cloud=false;msg='Ingen forbindelse eller adgang';redraw();});
+ },function(e){clearTimeout(t);ready=true;cloud=false;msg='Ingen forbindelse eller adgang ('+str(e&&(e.code||e.message),60)+')';redraw();});
 }
 draw();if(code)start();
 })();
