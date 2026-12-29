@@ -222,21 +222,38 @@ async function swap(i){
  var p=S.plan,old=p.dage[i];
  var inv=S.items.map(function(x){return '- '+x.name+' | '+x.qty+' '+x.unit+' | '+x.cat+' | '+(x.exp?'udløber '+x.exp:'ingen dato')+(x.opened?' | åbnet':'');}).join('\n')||'(lageret er tomt)';
  var others=p.dage.filter(function(_,j){return j!==i;}).map(function(d){return str(d.ret,150);}).join('; ');
- var prompt='Du er madplanlægger. I dag er '+today()+'. Husstand: '+S.people+' personer. Ønsker og allergier: '+(S.prefs||'ingen')+'.\nLager:\n'+inv+'\n\nFind en anden aftensmadsret til '+str(old.dag,30)+' i stedet for "'+str(old.ret,150)+'". Den må ikke ligne de andre dage: '+(others||'ingen')+'. Foreslå heller ikke disse tidligere forslag: '+((Array.isArray(old.prev)?old.prev:[]).map(function(x){return str(x,150);}).join('; ')||'ingen')+'. Brug helst varer fra lageret, især dem der snart udløber eller er åbnet. Antag at basisvarer som salt, peber, olie og sukker findes. Under mangler skal kun stå varer, der ikke findes i lageret. Skriv varer fra lageret med præcis det navn, de har i lageret.\nSvar KUN som JSON: {"ret":"...","bruger":["vare fra lageret"],"mangler":[{"navn":"...","antal":"500 g","kat":"Køl, Frys, Tørvarer, Frugt og grønt eller Andet"}]}';
+ var prompt='Du er madplanlægger. I dag er '+today()+'. Husstand: '+S.people+' personer. Ønsker og allergier: '+(S.prefs||'ingen')+'.\nLager:\n'+inv+'\n\nFind en anden aftensmadsret til '+str(old.dag,30)+' i stedet for "'+str(old.ret,150)+'". Den må ikke ligne de andre dage: '+(others||'ingen')+'. Foreslå heller ikke disse tidligere forslag: '+((Array.isArray(old.prev)?old.prev:[]).map(function(x){return str(x,150);}).join('; ')||'ingen')+'. Brug helst varer fra lageret, især dem der snart udløber eller er åbnet. Antag at basisvarer som salt, peber, olie og sukker findes. Under mangler skal kun stå varer, der ikke findes i lageret. Skriv varer fra lageret med præcis det navn, de har i lageret. Lav en komplet opskrift til '+S.people+' personer med konkrete ingrediensmængder og trinvis fremgangsmåde.\nSvar KUN som JSON: {"ret":"...","bruger":["vare fra lageret"],"mangler":[{"navn":"...","antal":"500 g","kat":"Køl, Frys, Tørvarer, Frugt og grønt eller Andet"}],"opskrift":{"personer":'+S.people+',"ingredienser":[{"navn":"...","maengde":"..."}],"trin":["...","..."]}}';
  swapping=i;err='';note='';draw();
  try{
   var r=await sample.json(prompt,{cache:false});
   if(!r||typeof r.ret!=='string')throw new Error('format');
-  var nw={dag:old.dag,ret:str(r.ret,150),bruger:(Array.isArray(r.bruger)?r.bruger:[]).slice(0,12).map(function(x){return str(x,60);}),mangler:(Array.isArray(r.mangler)?r.mangler:[]).slice(0,15).map(function(x){return{navn:str(x&&x.navn,60),antal:str(x&&x.antal,30),cat:CATS.indexOf(x&&x.kat)>=0?x.kat:''};})};
+  var o=r.opskrift||{};
+  var nw={
+   dag:old.dag,
+   ret:str(r.ret,150),
+   bruger:(Array.isArray(r.bruger)?r.bruger:[]).slice(0,12).map(function(x){return str(x,60);}),
+   mangler:(Array.isArray(r.mangler)?r.mangler:[]).slice(0,15).map(function(x){return{navn:str(x&&x.navn,60),antal:str(x&&x.antal,30),cat:CATS.indexOf(x&&x.kat)>=0?x.kat:''};}),
+   opskrift:{
+    personer:Math.min(12,Math.max(1,Number(o.personer)||S.people)),
+    ingredienser:(Array.isArray(o.ingredienser)?o.ingredienser:[]).slice(0,40).map(function(x){return{navn:str(x&&x.navn,100),maengde:str(x&&x.maengde,50)};}),
+    trin:(Array.isArray(o.trin)?o.trin:[]).slice(0,30).map(function(x){return str(x,500);})
+   }
+  };
   var oldN=(Array.isArray(old.mangler)?old.mangler:[]).map(function(m){return str(m&&m.navn,60).toLowerCase();}),keep={};
   p.dage.forEach(function(d,j){if(j!==i)(Array.isArray(d.mangler)?d.mangler:[]).forEach(function(m){keep[str(m&&m.navn,60).toLowerCase()]=1;});});
   S.shop=S.shop.filter(function(s){var k=s.name.toLowerCase();return !(oldN.indexOf(k)>=0&&!s.done&&!keep[k]);});
   nw.mangler.forEach(function(m){var nm=m.navn.trim();if(nm&&!S.shop.some(function(s){return s.name.toLowerCase()===nm.toLowerCase();}))S.shop.push({id:uid(),name:nm,qty:m.antal,cat:m.cat||'',done:false});});
-  var same=function(a){return str(a,150).toLowerCase()===nw.ret.toLowerCase();};if(!nw.ret||same(old.ret)||(Array.isArray(old.prev)?old.prev:[]).some(same))throw new Error('samme ret');
-  nw.prev=[str(old.ret,150)].concat(Array.isArray(old.prev)?old.prev:[]).slice(0,5);var cur=S.plan;if(cur&&Array.isArray(cur.dage)&&cur.dage[i])cur.dage[i]=nw;if(!cur||!cur.dage||cur.dage[i]!==nw)throw new Error('planen kunne ikke opdateres');note=str(old.dag,30)+': '+str(old.ret,60)+' er skiftet til '+nw.ret+', og indkøbslisten er opdateret.';save();
+  var same=function(a){return str(a,150).toLowerCase()===nw.ret.toLowerCase();};
+  if(!nw.ret||same(old.ret)||(Array.isArray(old.prev)?old.prev:[]).some(same))throw new Error('samme ret');
+  nw.prev=[str(old.ret,150)].concat(Array.isArray(old.prev)?old.prev:[]).slice(0,5);
+  var cur=S.plan;if(cur&&Array.isArray(cur.dage)&&cur.dage[i])cur.dage[i]=nw;
+  if(!cur||!cur.dage||cur.dage[i]!==nw)throw new Error('planen kunne ikke opdateres');
+  note=str(old.dag,30)+': '+str(old.ret,60)+' er skiftet til '+nw.ret+', og indkøbslisten er opdateret.';
+  save();
  }catch(e){err=e&&e.code==='not_granted'?'API-nøglen blev afvist ('+str(e&&e.message,120)+'). Tjek den under indstillinger (tandhjulet).':e&&e.code==='rate_limited'?'For mange forespørgsler lige nu. Prøv igen om lidt.':'AI kunne ikke finde en ny ret ('+str(e&&e.message,80)+'). Prøv igen.';}
  swapping=-1;draw();
 }
+
 function wd(n){var d=new Date();d.setDate(d.getDate()+n);return d.toLocaleDateString('da-DK',{weekday:'long'}).toLowerCase();}
 function frozenFor(d){var b=(Array.isArray(d.bruger)?d.bruger:[]).map(function(x){return str(x,60).toLowerCase();});return S.items.filter(function(it){if(it.cat!=='Frys')return false;var n=it.name.toLowerCase();return b.some(function(x){return x.length>2&&(x.indexOf(n)>=0||n.indexOf(x)>=0);});}).map(function(it){return it.name;});}
 function thawBanner(app){var p=S.plan;if(!p||!Array.isArray(p.dage))return;var tw=wd(0),tm=wd(1),L=[];
