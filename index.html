@@ -184,18 +184,32 @@ function plan(app){
   app.appendChild(k);});
  
 }
+
 async function generate(){
  var sample=null;sample=aiFn();
  if(!sample){err='Indsæt din Gemini API-nøgle under indstillinger (tandhjulet), før du bruger AI.';draw();return;}
  S.people=Math.min(12,Math.max(1,Number($('pp').value)||2));S.prefs=str($('pf').value,300);
  var inv=S.items.map(function(i){return '- '+i.name+' | '+i.qty+' '+i.unit+' | '+i.cat+' | '+(i.exp?'udløber '+i.exp:'ingen dato')+(i.opened?' | åbnet':'');}).join('\n')||'(lageret er tomt)';
  var wd=new Date().toLocaleDateString('da-DK',{weekday:'long'});
- var prompt='Du er madplanlægger. I dag er '+today()+' ('+wd+'). Husstand: '+S.people+' personer. Planlæg aftensmad for '+S.days+' dage, start i dag.\nØnsker og allergier: '+(S.prefs||'ingen')+'.\nLager:\n'+inv+'\n\nRegler: Brug først varer der snart udløber eller er åbnet. Vælg enkle, realistiske hverdagsretter. Antag at basisvarer som salt, peber, olie og sukker findes. Under mangler skal kun stå varer, der ikke findes i lageret. Skriv varer fra lageret med præcis det navn, de har i lageret.\nSvar KUN som JSON: {"dage":[{"dag":"Mandag","ret":"...","bruger":["vare fra lageret"],"mangler":[{"navn":"...","antal":"500 g"}]}],"indkoeb":[{"navn":"...","antal":"...","kat":"Køl, Frys, Tørvarer, Frugt og grønt eller Andet"}],"tip":"kort tip om madspild"}\n"indkoeb" er den samlede liste over manglende varer uden dubletter.';
+ var prompt='Du er madplanlægger. I dag er '+today()+' ('+wd+'). Husstand: '+S.people+' personer. Planlæg aftensmad for '+S.days+' dage, start i dag.\nØnsker og allergier: '+(S.prefs||'ingen')+'.\nLager:\n'+inv+'\n\nRegler: Brug først varer der snart udløber eller er åbnet. Vælg enkle, realistiske hverdagsretter. Antag at basisvarer som salt, peber, olie og sukker findes. Under mangler skal kun stå varer, der ikke findes i lageret. Skriv varer fra lageret med præcis det navn, de har i lageret. Lav en komplet opskrift til hver ret beregnet til '+S.people+' personer. Ingredienser skal have konkrete mængder, og fremgangsmåden skal være trinvis og let at følge.\nSvar KUN som JSON: {"dage":[{"dag":"Mandag","ret":"...","bruger":["vare fra lageret"],"mangler":[{"navn":"...","antal":"500 g"}],"opskrift":{"personer":'+S.people+',"ingredienser":[{"navn":"...","maengde":"..."}],"trin":["...","..."]}}],"indkoeb":[{"navn":"...","antal":"...","kat":"Køl, Frys, Tørvarer, Frugt og grønt eller Andet"}],"tip":"kort tip om madspild"}\n"indkoeb" er den samlede liste over manglende varer uden dubletter.';
  busy=true;err='';draw();
  try{
   var r=await sample.json(prompt,{cache:false});
   if(!r||!Array.isArray(r.dage))throw new Error('format');
-  S.plan={dage:r.dage.slice(0,7).map(function(d){return{dag:str(d.dag,30),ret:str(d.ret,150),bruger:(Array.isArray(d.bruger)?d.bruger:[]).slice(0,12).map(function(x){return str(x,60);}),mangler:(Array.isArray(d.mangler)?d.mangler:[]).slice(0,15).map(function(x){return{navn:str(x&&x.navn,60),antal:str(x&&x.antal,30)};})};}),tip:str(r.tip,300)};
+  S.plan={dage:r.dage.slice(0,7).map(function(d){
+   var o=d.opskrift||{};
+   return{
+    dag:str(d.dag,30),
+    ret:str(d.ret,150),
+    bruger:(Array.isArray(d.bruger)?d.bruger:[]).slice(0,12).map(function(x){return str(x,60);}),
+    mangler:(Array.isArray(d.mangler)?d.mangler:[]).slice(0,15).map(function(x){return{navn:str(x&&x.navn,60),antal:str(x&&x.antal,30)};}),
+    opskrift:{
+     personer:Math.min(12,Math.max(1,Number(o.personer)||S.people)),
+     ingredienser:(Array.isArray(o.ingredienser)?o.ingredienser:[]).slice(0,40).map(function(x){return{navn:str(x&&x.navn,100),maengde:str(x&&x.maengde,50)};}),
+     trin:(Array.isArray(o.trin)?o.trin:[]).slice(0,30).map(function(x){return str(x,500);})
+    }
+   };
+  }),tip:str(r.tip,300)};
   var n=0;(Array.isArray(r.indkoeb)?r.indkoeb:[]).slice(0,60).forEach(function(x){var nm=str(x&&x.navn,100).trim();if(nm&&!S.shop.some(function(s){return s.name.toLowerCase()===nm.toLowerCase();})){S.shop.push({id:uid(),name:nm,qty:str(x.antal,30),cat:CATS.indexOf(x.kat)>=0?x.kat:'',done:false});n++;}});
   note=n?n+' varer er lagt på indkøbslisten.':'';save();
  }catch(e){err=e&&e.code==='not_granted'?'API-nøglen blev afvist ('+str(e&&e.message,120)+'). Tjek den under indstillinger (tandhjulet).':e&&e.code==='rate_limited'?'For mange forespørgsler lige nu. Prøv igen om lidt.':'AI kunne ikke lave en plan ('+str(e&&e.message,140)+').';}
